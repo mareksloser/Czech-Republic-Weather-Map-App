@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Czech Republic Weather & Emergency Status - ČHMÚ</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f5f5f5;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #2c5aa0, #1e3c72);
+            color: white;
+            padding: 15px 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .header h1 {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            font-size: 24px;
+            font-weight: 600;
+        }
+        
+        .logo {
+            width: 40px;
+            height: 40px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+        }
+        
+        .container {
+            display: flex;
+            height: calc(100vh - 80px);
+        }
+        
+        #map {
+            flex: 1;
+            height: 100%;
+            z-index: 1;
+        }
+        
+        .sidebar {
+            width: 350px;
+            background: white;
+            box-shadow: -2px 0 10px rgba(0,0,0,0.1);
+            overflow-y: auto;
+            z-index: 1000;
+        }
+        
+        .status-panel {
+            padding: 20px;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .emergency-status {
+            background: linear-gradient(135deg, #e74c3c, #c0392b);
+            color: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        
+        .emergency-status.normal {
+            background: linear-gradient(135deg, #27ae60, #2ecc71);
+        }
+        
+        .emergency-status.warning {
+            background: linear-gradient(135deg, #f39c12, #e67e22);
+        }
+        
+        .status-indicator {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+        
+        .status-message {
+            font-size: 16px;
+            font-weight: bold;
+        }
+        
+        .weather-summary {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .weather-card {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+            border-left: 4px solid #3498db;
+        }
+        
+        .weather-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #2c5aa0;
+            margin-bottom: 5px;
+        }
+        
+        .weather-label {
+            font-size: 12px;
+            color: #666;
+            text-transform: uppercase;
+        }
+        
+        .alerts-section {
+            padding: 20px;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .section-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 15px;
+            color: #2c3e50;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .alert-item {
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+            padding: 12px;
+            margin-bottom: 10px;
+            border-radius: 4px;
+        }
+        
+        .alert-item.severe {
+            background: #f8d7da;
+            border-left-color: #dc3545;
+        }
+        
+        .alert-item.info {
+            background: #d1ecf1;
+            border-left-color: #17a2b8;
+        }
+        
+        .alert-title {
+            font-weight: 600;
+            margin-bottom: 5px;
+            color: #495057;
+        }
+        
+        .alert-description {
+            font-size: 14px;
+            color: #6c757d;
+            line-height: 1.4;
+        }
+        
+        .stations-section {
+            padding: 20px;
+        }
+        
+        .station-item {
+            padding: 10px;
+            border: 1px solid #dee2e6;
+            border-radius: 6px;
+            margin-bottom: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .station-item:hover {
+            background: #f8f9fa;
+            border-color: #3498db;
+        }
+        
+        .station-name {
+            font-weight: 600;
+            color: #2c5aa0;
+            margin-bottom: 5px;
+        }
+        
+        .station-data {
+            font-size: 14px;
+            color: #666;
+        }
+        
+        .legend {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            z-index: 1000;
+            max-width: 200px;
+        }
+        
+        .legend-title {
+            font-weight: 600;
+            margin-bottom: 10px;
+            color: #2c3e50;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 5px;
+            font-size: 12px;
+        }
+        
+        .legend-color {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+        
+        .last-updated {
+            text-align: center;
+            padding: 10px;
+            background: #f8f9fa;
+            font-size: 12px;
+            color: #666;
+        }
+        
+        @media (max-width: 768px) {
+            .container {
+                flex-direction: column;
+            }
+            
+            .sidebar {
+                width: 100%;
+                height: 250px;
+            }
+            
+            #map {
+                height: calc(100vh - 330px);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>
+            <div class="logo">🌤</div>
+            Czech Republic Weather & Emergency Status - ČHMÚ
+        </h1>
+    </div>
+    
+    <div class="container">
+        <div id="map"></div>
+        
+        <div class="sidebar">
+            <div class="status-panel">
+                <div class="emergency-status normal" id="emergencyStatus">
+                    <div class="status-indicator">EMERGENCY STATUS</div>
+                    <div class="status-message">NO ACTIVE ALERTS</div>
+                </div>
+                
+                <div class="weather-summary">
+                    <div class="weather-card">
+                        <div class="weather-value" id="avgTemp">12°C</div>
+                        <div class="weather-label">Avg Temperature</div>
+                    </div>
+                    <div class="weather-card">
+                        <div class="weather-value" id="humidity">65%</div>
+                        <div class="weather-label">Humidity</div>
+                    </div>
+                    <div class="weather-card">
+                        <div class="weather-value" id="windSpeed">15 km/h</div>
+                        <div class="weather-label">Wind Speed</div>
+                    </div>
+                    <div class="weather-card">
+                        <div class="weather-value" id="pressure">1013 hPa</div>
+                        <div class="weather-label">Pressure</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="alerts-section">
+                <div class="section-title">
+                    ⚠️ Active Warnings
+                </div>
+                <div id="alertsList">
+                    <div class="alert-item info">
+                        <div class="alert-title">Weather Information</div>
+                        <div class="alert-description">All weather monitoring stations are operational. No severe weather warnings currently active.</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="stations-section">
+                <div class="section-title">
+                    📍 Weather Stations
+                </div>
+                <div id="stationsList"></div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="legend">
+        <div class="legend-title">Map Legend</div>
+        <div class="legend-item">
+            <div class="legend-color" style="background-color: #27ae60;"></div>
+            <span>Normal (< 25°C)</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background-color: #f39c12;"></div>
+            <span>Warm (25-30°C)</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background-color: #e74c3c;"></div>
+            <span>Hot (> 30°C)</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background-color: #3498db;"></div>
+            <span>Cold (< 0°C)</span>
+        </div>
+    </div>
+    
+    <div class="last-updated">
+        Last updated: <span id="lastUpdate"></span>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+    <script>
+        // Weather station data based on ČHMÚ stations
+        const weatherStations = [
+            { name: 'Praha - Ruzyně', lat: 50.1008, lng: 14.2632, temp: 8, humidity: 72, wind: 12, condition: 'cloudy' },
+            { name: 'Praha - Karlov', lat: 50.0755, lng: 14.4197, temp: 9, humidity: 68, wind: 10, condition: 'partly_cloudy' },
+            { name: 'Brno - Tuřany', lat: 49.1951, lng: 16.6084, temp: 11, humidity: 65, wind: 15, condition: 'sunny' },
+            { name: 'Ostrava - Mošnov', lat: 49.6963, lng: 18.1117, temp: 7, humidity: 78, wind: 18, condition: 'rainy' },
+            { name: 'Plzeň - Mikulka', lat: 49.7474, lng: 13.3915, temp: 6, humidity: 74, wind: 14, condition: 'cloudy' },
+            { name: 'České Budějovice', lat: 48.9755, lng: 14.4378, temp: 10, humidity: 70, wind: 11, condition: 'partly_cloudy' },
+            { name: 'Ústí nad Labem', lat: 50.6603, lng: 14.0422, temp: 5, humidity: 80, wind: 16, condition: 'rainy' },
+            { name: 'Liberec', lat: 50.7663, lng: 15.0543, temp: 4, humidity: 82, wind: 20, condition: 'snowy' },
+            { name: 'Pardubice', lat: 50.0343, lng: 15.7649, temp: 8, humidity: 75, wind: 13, condition: 'cloudy' },
+            { name: 'Jihlava', lat: 49.4144, lng: 15.5923, temp: 7, humidity: 73, wind: 12, condition: 'partly_cloudy' },
+            { name: 'Karlovy Vary', lat: 50.2329, lng: 12.8711, temp: 6, humidity: 76, wind: 17, condition: 'rainy' },
+            { name: 'Zlín', lat: 49.2265, lng: 17.6685, temp: 12, humidity: 67, wind: 9, condition: 'sunny' },
+            { name: 'Pec pod Sněžkou', lat: 50.7092, lng: 15.7367, temp: -2, humidity: 85, wind: 25, condition: 'snowy' },
+            { name: 'Churáňov', lat: 49.0685, lng: 13.6147, temp: 3, humidity: 79, wind: 22, condition: 'cloudy' },
+            { name: 'Milešovka', lat: 50.5565, lng: 13.9316, temp: 1, humidity: 83, wind: 24, condition: 'snowy' }
+        ];
+
+        // Sample emergency alerts
+        const emergencyAlerts = [
+            {
+                type: 'info',
+                title: 'Snow Warning - Northern Regions',
+                description: 'Light snow expected in northern regions. Road conditions may be affected.',
+                severity: 'low',
+                regions: ['Liberec', 'Ústí nad Labem']
+            }
+        ];
+
+        // Initialize the map
+        const map = L.map('map').setView([49.8175, 15.4730], 7);
+
+        // Add tile layer
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors | Weather data: ČHMÚ'
+        }).addTo(map);
+
+        // Function to get marker color based on temperature
+        function getMarkerColor(temp) {
+            if (temp < 0) return '#3498db';      // Blue for cold
+            if (temp < 25) return '#27ae60';     // Green for normal
+            if (temp < 30) return '#f39c12';     // Orange for warm
+            return '#e74c3c';                    // Red for hot
+        }
+
+        // Function to get weather icon
+        function getWeatherIcon(condition) {
+            const icons = {
+                'sunny': '☀️',
+                'partly_cloudy': '⛅',
+                'cloudy': '☁️',
+                'rainy': '🌧️',
+                'snowy': '❄️',
+                'stormy': '⛈️'
+            };
+            return icons[condition] || '🌤️';
+        }
+
+        // Add weather stations to map
+        weatherStations.forEach(station => {
+            const color = getMarkerColor(station.temp);
+            const icon = getWeatherIcon(station.condition);
+            
+            const marker = L.circleMarker([station.lat, station.lng], {
+                color: color,
+                fillColor: color,
+                fillOpacity: 0.7,
+                radius: 8,
+                weight: 2
+            }).addTo(map);
+
+            // Create popup content
+            const popupContent = `
+                <div style="text-align: center; min-width: 200px;">
+                    <h3 style="margin: 0 0 10px 0; color: #2c5aa0;">${station.name}</h3>
+                    <div style="font-size: 24px; margin: 10px 0;">${icon}</div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 15px 0;">
+                        <div>
+                            <strong style="color: #2c5aa0;">${station.temp}°C</strong><br>
+                            <small>Temperature</small>
+                        </div>
+                        <div>
+                            <strong style="color: #2c5aa0;">${station.humidity}%</strong><br>
+                            <small>Humidity</small>
+                        </div>
+                    </div>
+                    <div style="border-top: 1px solid #eee; padding-top: 10px;">
+                        <strong style="color: #2c5aa0;">Wind:</strong> ${station.wind} km/h
+                    </div>
+                </div>
+            `;
+
+            marker.bindPopup(popupContent);
+        });
+
+        // Update sidebar with weather data
+        function updateSidebar() {
+            // Calculate averages
+            const avgTemp = Math.round(weatherStations.reduce((sum, s) => sum + s.temp, 0) / weatherStations.length);
+            const avgHumidity = Math.round(weatherStations.reduce((sum, s) => sum + s.humidity, 0) / weatherStations.length);
+            const avgWind = Math.round(weatherStations.reduce((sum, s) => sum + s.wind, 0) / weatherStations.length);
+
+            document.getElementById('avgTemp').textContent = `${avgTemp}°C`;
+            document.getElementById('humidity').textContent = `${avgHumidity}%`;
+            document.getElementById('windSpeed').textContent = `${avgWind} km/h`;
+
+            // Update emergency status
+            const emergencyStatus = document.getElementById('emergencyStatus');
+            if (emergencyAlerts.length > 0) {
+                const hasHighSeverity = emergencyAlerts.some(alert => alert.severity === 'high');
+                const hasMediumSeverity = emergencyAlerts.some(alert => alert.severity === 'medium');
+                
+                if (hasHighSeverity) {
+                    emergencyStatus.className = 'emergency-status';
+                    emergencyStatus.innerHTML = `
+                        <div class="status-indicator">EMERGENCY STATUS</div>
+                        <div class="status-message">HIGH ALERT ACTIVE</div>
+                    `;
+                } else if (hasMediumSeverity) {
+                    emergencyStatus.className = 'emergency-status warning';
+                    emergencyStatus.innerHTML = `
+                        <div class="status-indicator">EMERGENCY STATUS</div>
+                        <div class="status-message">WARNING ACTIVE</div>
+                    `;
+                } else {
+                    emergencyStatus.className = 'emergency-status warning';
+                    emergencyStatus.innerHTML = `
+                        <div class="status-indicator">EMERGENCY STATUS</div>
+                        <div class="status-message">MINOR ALERTS</div>
+                    `;
+                }
+            }
+
+            // Update alerts list
+            const alertsList = document.getElementById('alertsList');
+            alertsList.innerHTML = '';
+            
+            if (emergencyAlerts.length === 0) {
+                alertsList.innerHTML = `
+                    <div class="alert-item info">
+                        <div class="alert-title">All Clear</div>
+                        <div class="alert-description">No weather warnings or emergency alerts currently active across Czech Republic.</div>
+                    </div>
+                `;
+            } else {
+                emergencyAlerts.forEach(alert => {
+                    const alertClass = alert.severity === 'high' ? 'severe' : alert.severity === 'medium' ? 'alert-item' : 'info';
+                    alertsList.innerHTML += `
+                        <div class="alert-item ${alertClass}">
+                            <div class="alert-title">${alert.title}</div>
+                            <div class="alert-description">${alert.description}</div>
+                        </div>
+                    `;
+                });
+            }
+
+            // Update stations list
+            const stationsList = document.getElementById('stationsList');
+            stationsList.innerHTML = '';
+            
+            weatherStations.slice(0, 8).forEach(station => {
+                const stationDiv = document.createElement('div');
+                stationDiv.className = 'station-item';
+                stationDiv.onclick = () => {
+                    map.setView([station.lat, station.lng], 10);
+                };
+                
+                stationDiv.innerHTML = `
+                    <div class="station-name">${station.name}</div>
+                    <div class="station-data">
+                        ${getWeatherIcon(station.condition)} ${station.temp}°C • ${station.humidity}% • ${station.wind} km/h
+                    </div>
+                `;
+                
+                stationsList.appendChild(stationDiv);
+            });
+
+            // Update last updated time
+            document.getElementById('lastUpdate').textContent = new Date().toLocaleString('cs-CZ');
+        }
+
+        // Initialize sidebar
+        updateSidebar();
+
+        // Update data every 5 minutes (300000ms)
+        setInterval(() => {
+            // Simulate slight data changes
+            weatherStations.forEach(station => {
+                station.temp += (Math.random() - 0.5) * 2;
+                station.temp = Math.round(station.temp);
+                station.humidity += (Math.random() - 0.5) * 10;
+                station.humidity = Math.max(0, Math.min(100, Math.round(station.humidity)));
+                station.wind += (Math.random() - 0.5) * 5;
+                station.wind = Math.max(0, Math.round(station.wind));
+            });
+            
+            // Clear existing markers
+            map.eachLayer(layer => {
+                if (layer instanceof L.CircleMarker) {
+                    map.removeLayer(layer);
+                }
+            });
+            
+            // Re-add updated markers
+            weatherStations.forEach(station => {
+                const color = getMarkerColor(station.temp);
+                const icon = getWeatherIcon(station.condition);
+                
+                const marker = L.circleMarker([station.lat, station.lng], {
+                    color: color,
+                    fillColor: color,
+                    fillOpacity: 0.7,
+                    radius: 8,
+                    weight: 2
+                }).addTo(map);
+
+                const popupContent = `
+                    <div style="text-align: center; min-width: 200px;">
+                        <h3 style="margin: 0 0 10px 0; color: #2c5aa0;">${station.name}</h3>
+                        <div style="font-size: 24px; margin: 10px 0;">${icon}</div>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 15px 0;">
+                            <div>
+                                <strong style="color: #2c5aa0;">${station.temp}°C</strong><br>
+                                <small>Temperature</small>
+                            </div>
+                            <div>
+                                <strong style="color: #2c5aa0;">${station.humidity}%</strong><br>
+                                <small>Humidity</small>
+                            </div>
+                        </div>
+                        <div style="border-top: 1px solid #eee; padding-top: 10px;">
+                            <strong style="color: #2c5aa0;">Wind:</strong> ${station.wind} km/h
+                        </div>
+                    </div>
+                `;
+
+                marker.bindPopup(popupContent);
+            });
+            
+            updateSidebar();
+        }, 300000); // 5 minutes
+
+        // Add Czech Republic border outline
+        fetch('https://raw.githubusercontent.com/holtzy/D3-graph-gallery/master/DATA/world.geojson')
+            .then(response => response.json())
+            .then(data => {
+                L.geoJSON(data, {
+                    filter: feature => feature.properties.NAME === 'Czech Rep.',
+                    style: {
+                        fillColor: 'transparent',
+                        color: '#2c5aa0',
+                        weight: 3,
+                        opacity: 0.8,
+                        fillOpacity: 0
+                    }
+                }).addTo(map);
+            })
+            .catch(error => {
+                console.log('Could not load country borders:', error);
+            });
+    </script>
+</body>
+</html>
